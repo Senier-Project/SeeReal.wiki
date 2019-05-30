@@ -63,3 +63,138 @@ void sendFCM() {
         }));
     }
 ```
+
+# Receive text & drawing data 
+* Create channel to connect two client (helper & helpee) and receive data 
+* run thread for receiving data (text, drawing, color option)
+* Depending on the protocol, if it is illustrated, it receives coordinates and a string value
+
+```
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                // TODO Auto-generated method stub
+                try {
+                    //create server socket
+                    serversocket = new ServerSocket(PORT);
+                } catch (IOException e) {
+                    // TODO Auto-generated catch block
+                }
+                try {
+
+                    //get client socket that are connected to the server (return client sockets when clients connect)
+                    socket = serversocket.accept(); //The server waits here for the client to connect...
+
+                    //Build a path to send and receive data with clients
+                    is = new DataInputStream(socket.getInputStream()); //path for receiving messages from clients
+                    os = new DataOutputStream(socket.getOutputStream());//path for sending messages to clients
+
+                } catch (IOException e) {
+                    // TODO Auto-generated catch block
+                }
+
+                //receive client messages indefinitely until client disconnects
+                while (helpeeIsConnected) {
+                    try {
+                        helpee_temp = is.readUTF();
+
+                        if (helpee_temp.startsWith("<text> ")) {
+                            helpeeMsg = helpee_temp.substring(7);
+                        } else if (helpee_temp.startsWith("<draw>")) {
+                            x = new Vector<Float>();
+                            y = new Vector<Float>();
+                            String strX = is.readUTF();
+                            String strY = is.readUTF();
+                            String[] tempX = strX.split(" ");
+                            String[] tempY = strY.split(" ");
+
+                            for (int i = 0; i < tempX.length; i++) {
+                                x.add(Float.parseFloat(tempX[i]));
+                                y.add(Float.parseFloat(tempY[i]));
+                            }
+
+                        } else if (helpee_temp.startsWith("<color>")) {
+                            changedColor = Integer.parseInt(is.readUTF());
+                        }
+                    } catch (IOException e) {
+                        // TODO Auto-generated catch block
+                        //       e.printStackTrace();
+                    }
+
+                    //display message read from client into TextView
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            //display text message
+                            if (helpee_temp.startsWith("<text>")) {
+                                printMs.append("상대방 : " + helpeeMsg + "\n");
+                                //display drawing point
+                            } else if (helpee_temp.startsWith("<draw>")) {
+                                mDraw.draw2(x, y);
+                                //change color option
+                            } else if (helpee_temp.startsWith("<color>")) {
+                                switch (changedColor) {
+                                    case R.id.btn_red:
+                                        mDraw = new DrawOnTop(getApplicationContext(), Color.parseColor("#B71C1C"));
+                                        myVideoViewGroup.addView(mDraw);
+                                        break;
+                                    case R.id.btn_yellow:
+                                        mDraw = new DrawOnTop(getApplicationContext(), Color.parseColor("#FFEB3B"));
+                                        myVideoViewGroup.addView(mDraw);
+                                        break;
+                                    case R.id.btn_green:
+                                        mDraw = new DrawOnTop(getApplicationContext(), Color.parseColor("#388E3C"));
+                                        myVideoViewGroup.addView(mDraw);
+                                        break;
+                                    case R.id.btn_blue:
+                                        mDraw = new DrawOnTop(getApplicationContext(), Color.parseColor("#1E88E5"));
+                                        myVideoViewGroup.addView(mDraw);
+                                        break;
+                                    case R.id.btn_black:
+                                        mDraw = new DrawOnTop(getApplicationContext(), Color.parseColor("#000000"));
+                                        myVideoViewGroup.addView(mDraw);
+                                        break;
+                                }
+                            }
+
+                        }
+                    });
+                }//while..
+            }//run method...
+        }).start();
+
+```
+# Send text & drawing data
+* run thread for sending data (text, drawing, color option)
+* send multimedia data by encoding UTF format
+```
+        //send client drawing messages indefinitely until client disconnects
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                while (helpeeIsConnected) {
+                    try {
+                        if (mDraw.drawing == false) {
+                            os.writeUTF("<draw>");
+                            os.flush();
+                            os.writeUTF(mDraw.getCoordX());
+                            os.flush();
+                            os.writeUTF(mDraw.getCoordY());
+                            os.flush();
+                            mDraw.drawing = true;
+                        }
+                        if (colorChanged == true) {
+                            os.writeUTF("<color>");
+                            os.writeUTF(String.valueOf(color));
+                            colorChanged = false;
+                        }
+                    } catch (Exception e) {
+
+                    }
+                }
+            }
+        }).start();
+    }
+
+```
